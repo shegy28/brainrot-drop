@@ -11,6 +11,7 @@ A merge-and-drop physics puzzle game for desktop and mobile browsers. Drop absur
 - Move the mouse or drag a finger to aim, click or tap to drop
 - Arrow keys and Space also work on desktop
 - Two matching creatures that touch merge into the next tier and score points
+- Beat Your Best (saved on your device) and the World Best (shared by every player)
 - The red line sits 30% down the jar: if a creature that has landed touches it, the game ends instantly
 
 ## The creatures
@@ -25,6 +26,7 @@ Sir Pebble, Bubblegum Blob, Croissant Cat, Sneaker Frog, Toaster Owl, Banana Bea
 - Next-creature preview and an aiming guide line
 - Fail line that flashes as the pile gets close, ignoring creatures that are still falling
 - Best score saved in the browser with localStorage
+- Shared World Best: the highest score anyone has reached, stored in Supabase (Postgres) behind row level security, so every player sees the same target
 - Procedural sound effects generated with the Web Audio API
 - Merge pop rings, floating score text, and screen shake on big merges
 - Start, game and game over scenes, with Play Again and Menu
@@ -34,6 +36,7 @@ Sir Pebble, Bubblegum Blob, Croissant Cat, Sneaker Frog, Toaster Owl, Banana Bea
 
 - JavaScript (ES6 classes)
 - Phaser 3 game framework with the Matter.js physics engine
+- Supabase REST API for the shared World Best score
 - No build step: plain files and a CDN script
 
 ## Project structure
@@ -43,7 +46,8 @@ index.html               page shell, loads Phaser and the game scripts
 style.css                full-screen layout
 src/config.js            canvas size, jar geometry, fail line
 src/creatures.js         creature tiers and their procedurally drawn textures
-src/storage.js           best score persistence
+src/storage.js           your best score, saved in the browser
+src/worldbest.js         shared World Best score via Supabase
 src/sound.js             Web Audio sound effects
 src/ui.js                background and buttons
 src/scenes/StartScene.js title screen
