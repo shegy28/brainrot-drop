@@ -31,8 +31,12 @@ class StartScene extends Phaser.Scene {
 
     makeButton(this, W / 2, 500, 'PLAY', 0xff5aa5, () => this.scene.start('Game'));
 
-    this.add.text(W / 2, 580, 'Best: ' + Store.get(), { fontFamily: FONT, fontSize: '22px', color: '#ffe14d' }).setOrigin(0.5);
-    this.add.text(W / 2, 640, 'Mouse / touch to aim, click / tap to drop\nArrow keys + Space also work', {
+    this.add.text(W / 2, 572, 'Your best: ' + Store.get(), { fontFamily: FONT, fontSize: '20px', color: '#ffe14d' }).setOrigin(0.5);
+    const world = this.add.text(W / 2, 600, 'World best: ' + WorldBest.label(), { fontFamily: FONT, fontSize: '20px', color: '#6dd3ff' }).setOrigin(0.5);
+    const stop = WorldBest.onChange((v) => world.setText('World best: ' + v));
+    this.events.once('shutdown', stop);
+    WorldBest.load();
+    this.add.text(W / 2, 650, 'Mouse / touch to aim, click / tap to drop\nArrow keys + Space also work', {
       fontFamily: 'Arial, sans-serif', fontSize: '15px', color: '#b9a8e0', align: 'center', lineSpacing: 4,
     }).setOrigin(0.5);
   }
