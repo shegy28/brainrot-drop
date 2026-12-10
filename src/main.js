@@ -8,6 +8,7 @@ new Phaser.Game({
   physics: { default: 'matter', matter: { gravity: { y: 1.1 }, debug: false } },
   scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
   scene: [
+    StartScene,
     GameScene,
     OverScene,
   ],
