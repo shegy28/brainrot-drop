@@ -22,5 +22,6 @@ class OverScene extends Phaser.Scene {
       this.tweens.add({ targets: nb, scale: 1.15, duration: 400, yoyo: true, repeat: -1 });
     }
     makeButton(this, W / 2, 580, 'PLAY AGAIN', 0xff5aa5, () => this.scene.start('Game'));
+    makeButton(this, W / 2, 665, 'MENU', 0x7a4fd0, () => this.scene.start('Start'));
   }
 }
