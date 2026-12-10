@@ -15,6 +15,8 @@ class GameScene extends Phaser.Scene {
     this.nextTier = randTier();
     this.score = 0;
     this.mergeQueue = [];
+    this.best = Store.get();
+    this.isOver = false;
 
     drawBackground(this);
     this.drawJar();
@@ -68,6 +70,13 @@ class GameScene extends Phaser.Scene {
     g.lineTo(JAR.right + 3, JAR.floor + 3);
     g.lineTo(JAR.right + 3, JAR.top);
     g.strokePath();
+
+    this.dangerLine = this.add.graphics();
+    this.dangerLine.lineStyle(3, 0xff4d4d, 1);
+    for (let x = JAR.left; x < JAR.right; x += 18) {
+      this.dangerLine.lineBetween(x, DANGER_Y, Math.min(x + 10, JAR.right), DANGER_Y);
+    }
+    this.dangerLine.setAlpha(0.6);
   }
 
   buildWalls() {
@@ -83,6 +92,8 @@ class GameScene extends Phaser.Scene {
     const label = { fontFamily: 'Arial, sans-serif', fontSize: '13px', color: '#b9a8e0' };
     this.add.text(30, 14, 'SCORE', label);
     this.scoreText = this.add.text(30, 30, '0', { fontFamily: FONT, fontSize: '32px', color: '#ffffff' });
+    this.add.text(170, 14, 'BEST', label);
+    this.bestText = this.add.text(170, 30, String(this.best), { fontFamily: FONT, fontSize: '32px', color: '#ffe14d' });
     this.add.text(395, 14, 'NEXT', label).setOrigin(0.5, 0);
     this.add.circle(395, 56, 26, 0xffffff, 0.08).setStrokeStyle(2, 0xffffff, 0.3);
     this.nextImg = this.add.image(395, 56, 'tier' + this.nextTier);
@@ -114,10 +125,12 @@ class GameScene extends Phaser.Scene {
 
   drop() {
     if (!this.canDrop) return;
+    if (this.isOver) return;
     this.spawn(this.currentTier, this.clampAim(), DROP_Y);
     this.canDrop = false;
     this.preview.setVisible(false);
     this.time.delayedCall(550, () => {
+      if (this.isOver) return;
       this.currentTier = this.nextTier;
       this.nextTier = randTier();
       this.updatePreview();
@@ -133,9 +146,28 @@ class GameScene extends Phaser.Scene {
   addScore(points) {
     this.score += points;
     this.scoreText.setText(String(this.score));
+    if (this.score > this.best) {
+      this.best = this.score;
+      this.bestText.setText(String(this.best));
+    }
+  }
+
+  endGame() {
+    if (this.isOver) return;
+    this.isOver = true;
+    this.preview.setVisible(false);
+    this.guide.clear();
+    const newBest = this.score > Store.get();
+    if (newBest) Store.set(this.score);
+    this.matter.world.pause();
+    this.time.delayedCall(700, () => {
+      this.scene.start('Over', { score: this.score, best: Math.max(this.score, Store.get()), newBest });
+    });
   }
 
   update(time, delta) {
+    if (this.isOver) return;
+
     // process merges queued by the collision handler
     while (this.mergeQueue.length) {
       const [a, b] = this.mergeQueue.shift();
@@ -165,6 +197,18 @@ class GameScene extends Phaser.Scene {
       for (let yy = DROP_Y + r + 6; yy < JAR.floor; yy += 16) {
         this.guide.lineBetween(ax, yy, ax, Math.min(yy + 8, JAR.floor));
       }
+    }
+
+    // game over: any landed creature touching the red line ends the game at once.
+    // Creatures still falling from the drop point are ignored until they land.
+    let near = false;
+    for (const c of this.creatures) {
+      const top = c.y - TIERS[c.getData('tier')].r;
+      if (top < DANGER_Y + 40) near = true;
+      if (time - c.getData('born') < 900) continue;
+      const v = c.body.velocity;
+      const landed = Math.abs(v.y) < 1.2 && Math.abs(v.x) < 1.2;
+      if (landed && top <= DANGER_Y) { this.endGame(); return; }
     }
   }
 }
