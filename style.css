@@ -1,0 +1,3 @@
+html, body { margin: 0; padding: 0; height: 100%; background: #0e0820; overflow: hidden; touch-action: none; }
+#game { width: 100vw; height: 100vh; display: flex; align-items: center; justify-content: center; }
+canvas { display: block; }
