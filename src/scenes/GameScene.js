@@ -31,6 +31,8 @@ class GameScene extends Phaser.Scene {
     this.input.on('pointermove', (p) => { this.aimX = p.x; });
     this.input.on('pointerdown', (p) => { this.aimX = p.x; });
     this.input.on('pointerup', (p) => { this.aimX = p.x; this.drop(); });
+    this.cursors = this.input.keyboard.createCursorKeys();
+    this.input.keyboard.on('keydown-SPACE', () => this.drop());
 
     // collisions -> queue merges, processed in update()
     const onCollide = (ev) => {
@@ -126,7 +128,9 @@ class GameScene extends Phaser.Scene {
   drop() {
     if (!this.canDrop) return;
     if (this.isOver) return;
+    Sound.init();
     this.spawn(this.currentTier, this.clampAim(), DROP_Y);
+    Sound.blip(300, 0.06, 'triangle', 0.08);
     this.canDrop = false;
     this.preview.setVisible(false);
     this.time.delayedCall(550, () => {
@@ -152,6 +156,21 @@ class GameScene extends Phaser.Scene {
     }
   }
 
+  mergeFx(x, y, tier, king) {
+    const t = TIERS[tier];
+    const ring = this.add.circle(x, y, t.r, t.color, 0).setStrokeStyle(4, 0xffffff, 0.9);
+    this.tweens.add({ targets: ring, scale: 1.7, alpha: 0, duration: 380, onComplete: () => ring.destroy() });
+
+    const label = king ? 'KING COMBO! +' + KING_BONUS : (tier >= 3 ? t.name + '! ' : '') + '+' + t.points;
+    const txt = this.add.text(x, y - t.r, label, {
+      fontFamily: FONT, fontSize: tier >= 3 || king ? '22px' : '18px', color: '#ffffff',
+    }).setOrigin(0.5).setStroke('#2a0f45', 6);
+    this.tweens.add({ targets: txt, y: txt.y - 50, alpha: 0, duration: 900, onComplete: () => txt.destroy() });
+
+    Sound.blip(220 + tier * 90, 0.16, 'sine', 0.18);
+    if (tier >= 4 || king) this.cameras.main.shake(180, 0.004 + 0.002 * (tier - 3));
+  }
+
   endGame() {
     if (this.isOver) return;
     this.isOver = true;
@@ -160,6 +179,8 @@ class GameScene extends Phaser.Scene {
     const newBest = this.score > Store.get();
     if (newBest) Store.set(this.score);
     this.matter.world.pause();
+    Sound.blip(160, 0.5, 'sawtooth', 0.12);
+    this.cameras.main.flash(250, 255, 80, 80);
     this.time.delayedCall(700, () => {
       this.scene.start('Over', { score: this.score, best: Math.max(this.score, Store.get()), newBest });
     });
@@ -182,10 +203,16 @@ class GameScene extends Phaser.Scene {
       if (tier < MAX_TIER) {
         this.spawn(tier + 1, x, y);
         this.addScore(TIERS[tier + 1].points);
+        this.mergeFx(x, y, tier + 1, false);
       } else {
         this.addScore(KING_BONUS);
+        this.mergeFx(x, y, tier, true);
       }
     }
+
+    // keyboard aiming
+    if (this.cursors.left.isDown) this.aimX = this.clampAim() - 6;
+    if (this.cursors.right.isDown) this.aimX = this.clampAim() + 6;
 
     // preview + guide line
     const ax = this.clampAim();
@@ -210,5 +237,6 @@ class GameScene extends Phaser.Scene {
       const landed = Math.abs(v.y) < 1.2 && Math.abs(v.x) < 1.2;
       if (landed && top <= DANGER_Y) { this.endGame(); return; }
     }
+    this.dangerLine.setAlpha(near ? 0.5 + 0.5 * Math.abs(Math.sin(time / 90)) : 0.6);
   }
 }
