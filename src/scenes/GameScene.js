@@ -13,10 +13,13 @@ class GameScene extends Phaser.Scene {
     this.aimX = W / 2;
     this.currentTier = randTier();
     this.nextTier = randTier();
+    this.score = 0;
+    this.mergeQueue = [];
 
     drawBackground(this);
     this.drawJar();
     this.buildWalls();
+    this.buildHud();
 
     this.guide = this.add.graphics();
     this.preview = this.add.image(this.aimX, DROP_Y, 'tier' + this.currentTier).setAlpha(0.9);
@@ -26,6 +29,29 @@ class GameScene extends Phaser.Scene {
     this.input.on('pointermove', (p) => { this.aimX = p.x; });
     this.input.on('pointerdown', (p) => { this.aimX = p.x; });
     this.input.on('pointerup', (p) => { this.aimX = p.x; this.drop(); });
+
+    // collisions -> queue merges, processed in update()
+    const onCollide = (ev) => {
+      for (const pair of ev.pairs) {
+        const a = pair.bodyA.gameObject;
+        const b = pair.bodyB.gameObject;
+        if (!a || !b || !this.creatures.has(a) || !this.creatures.has(b)) continue;
+        if (a.getData('merging') || b.getData('merging')) continue;
+        if (a.getData('tier') !== b.getData('tier')) continue;
+        a.setData('merging', true);
+        b.setData('merging', true);
+        this.mergeQueue.push([a, b]);
+      }
+    };
+    this.matter.world.on('collisionstart', onCollide);
+    this.matter.world.on('collisionactive', onCollide);
+    // Phaser may tear down the physics world before this runs, so guard it
+    this.events.once('shutdown', () => {
+      const world = this.matter && this.matter.world;
+      if (!world) return;
+      world.off('collisionstart', onCollide);
+      world.off('collisionactive', onCollide);
+    });
 
     // short delay so the Play click does not drop a creature
     this.time.delayedCall(300, () => { this.canDrop = true; });
@@ -53,8 +79,20 @@ class GameScene extends Phaser.Scene {
     this.matter.add.rectangle(W / 2, JAR.floor + 10, W, 20, opts);
   }
 
+  buildHud() {
+    const label = { fontFamily: 'Arial, sans-serif', fontSize: '13px', color: '#b9a8e0' };
+    this.add.text(30, 14, 'SCORE', label);
+    this.scoreText = this.add.text(30, 30, '0', { fontFamily: FONT, fontSize: '32px', color: '#ffffff' });
+    this.add.text(395, 14, 'NEXT', label).setOrigin(0.5, 0);
+    this.add.circle(395, 56, 26, 0xffffff, 0.08).setStrokeStyle(2, 0xffffff, 0.3);
+    this.nextImg = this.add.image(395, 56, 'tier' + this.nextTier);
+  }
+
   updatePreview() {
     this.preview.setTexture('tier' + this.currentTier).setVisible(true);
+    const nt = TIERS[this.nextTier];
+    this.nextImg.setTexture('tier' + this.nextTier);
+    this.nextImg.setScale(Math.min(1, 44 / (nt.r * 2 + 8)));
   }
 
   spawn(tier, x, y) {
@@ -92,7 +130,31 @@ class GameScene extends Phaser.Scene {
     return Phaser.Math.Clamp(this.aimX, JAR.left + r + 2, JAR.right - r - 2);
   }
 
+  addScore(points) {
+    this.score += points;
+    this.scoreText.setText(String(this.score));
+  }
+
   update(time, delta) {
+    // process merges queued by the collision handler
+    while (this.mergeQueue.length) {
+      const [a, b] = this.mergeQueue.shift();
+      if (!a.active || !b.active) continue;
+      const tier = a.getData('tier');
+      const x = (a.x + b.x) / 2;
+      const y = (a.y + b.y) / 2;
+      this.creatures.delete(a);
+      this.creatures.delete(b);
+      a.destroy();
+      b.destroy();
+      if (tier < MAX_TIER) {
+        this.spawn(tier + 1, x, y);
+        this.addScore(TIERS[tier + 1].points);
+      } else {
+        this.addScore(KING_BONUS);
+      }
+    }
+
     // preview + guide line
     const ax = this.clampAim();
     this.preview.x = ax;
