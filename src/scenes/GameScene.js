@@ -92,13 +92,25 @@ class GameScene extends Phaser.Scene {
 
   buildHud() {
     const label = { fontFamily: 'Arial, sans-serif', fontSize: '13px', color: '#b9a8e0' };
-    this.add.text(30, 14, 'SCORE', label);
-    this.scoreText = this.add.text(30, 30, '0', { fontFamily: FONT, fontSize: '32px', color: '#ffffff' });
-    this.add.text(170, 14, 'BEST', label);
-    this.bestText = this.add.text(170, 30, String(this.best), { fontFamily: FONT, fontSize: '32px', color: '#ffe14d' });
-    this.add.text(395, 14, 'NEXT', label).setOrigin(0.5, 0);
-    this.add.circle(395, 56, 26, 0xffffff, 0.08).setStrokeStyle(2, 0xffffff, 0.3);
-    this.nextImg = this.add.image(395, 56, 'tier' + this.nextTier);
+    const num = (color) => ({ fontFamily: FONT, fontSize: '26px', color });
+    this.add.text(24, 14, 'SCORE', label);
+    this.scoreText = this.add.text(24, 30, '0', num('#ffffff'));
+    this.add.text(130, 14, 'YOUR BEST', label);
+    this.bestText = this.add.text(130, 30, String(this.best), num('#ffe14d'));
+    this.add.text(250, 14, 'WORLD BEST', label);
+    this.worldText = this.add.text(250, 30, WorldBest.label(), num('#6dd3ff'));
+    this.add.text(410, 14, 'NEXT', label).setOrigin(0.5, 0);
+    this.add.circle(410, 56, 26, 0xffffff, 0.08).setStrokeStyle(2, 0xffffff, 0.3);
+    this.nextImg = this.add.image(410, 56, 'tier' + this.nextTier);
+
+    // the world best loads in the background and updates the HUD when it arrives
+    this.worldAtStart = WorldBest.value;
+    const stop = WorldBest.onChange((v) => {
+      if (this.worldAtStart === null) this.worldAtStart = v;
+      this.worldText.setText(String(Math.max(v, this.score)));
+    });
+    this.events.once('shutdown', stop);
+    WorldBest.load();
   }
 
   updatePreview() {
@@ -154,6 +166,9 @@ class GameScene extends Phaser.Scene {
       this.best = this.score;
       this.bestText.setText(String(this.best));
     }
+    if (WorldBest.value !== null && this.score > WorldBest.value) {
+      this.worldText.setText(String(this.score));
+    }
   }
 
   mergeFx(x, y, tier, king) {
@@ -178,11 +193,14 @@ class GameScene extends Phaser.Scene {
     this.guide.clear();
     const newBest = this.score > Store.get();
     if (newBest) Store.set(this.score);
+    const prevWorld = this.worldAtStart;
+    const worldRecord = prevWorld !== null && this.score > prevWorld;
+    WorldBest.submit(this.score);
     this.matter.world.pause();
     Sound.blip(160, 0.5, 'sawtooth', 0.12);
     this.cameras.main.flash(250, 255, 80, 80);
     this.time.delayedCall(700, () => {
-      this.scene.start('Over', { score: this.score, best: Math.max(this.score, Store.get()), newBest });
+      this.scene.start('Over', { score: this.score, best: Math.max(this.score, Store.get()), newBest, worldRecord });
     });
   }
 
